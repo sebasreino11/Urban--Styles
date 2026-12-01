@@ -19,6 +19,7 @@ import {
 } from "@/lib/domain/notifications";
 import { resolveShop } from "@/lib/domain/shop";
 import type { RescheduledAppointment, Slot, TokenAppointment } from "@/lib/domain/types";
+import { env } from "@/lib/env";
 import { addDays, localDate } from "@/lib/format";
 import { verifyTurnstile } from "@/lib/turnstile";
 import { bookingInputSchema } from "@/lib/validation/booking";
@@ -66,6 +67,10 @@ export interface BookingConfirmation {
   startsAt: string;
   priceCop: number;
   email: string;
+  /** Canales por los que sale la confirmación. */
+  notifyEmail: boolean;
+  notifyWhatsapp: boolean;
+  phone: string | null;
   manageToken: string;
 }
 
@@ -73,7 +78,12 @@ export async function submitBooking(
   raw: unknown,
   turnstileToken: string | null,
 ): Promise<ActionResult<BookingConfirmation>> {
-  const parsed = bookingInputSchema.safeParse(raw);
+  // Sin WhatsApp configurado la casilla no existe: la confirmación va al correo.
+  const input =
+    env.whatsapp() || typeof raw !== "object" || raw === null
+      ? raw
+      : { ...raw, notifyEmail: true, notifyWhatsapp: false };
+  const parsed = bookingInputSchema.safeParse(input);
   if (!parsed.success) {
     const fieldErrors: Record<string, string[]> = {};
     for (const issue of parsed.error.issues) {
@@ -91,7 +101,7 @@ export async function submitBooking(
     const shop = await currentShop();
     const booking = await createBooking(shop.id, parsed.data, "web");
 
-    // Correo + push después de responder: el cliente no espera por Resend.
+    // Correo/WhatsApp + push después de responder: el cliente no espera por ellos.
     after(() => notifyBookingCreated(booking));
 
     return {
@@ -102,6 +112,9 @@ export async function submitBooking(
         startsAt: booking.starts_at,
         priceCop: booking.price_cop,
         email: booking.customer_email,
+        notifyEmail: booking.notify_email,
+        notifyWhatsapp: booking.notify_whatsapp,
+        phone: booking.customer_phone,
         manageToken: booking.cancel_token,
       },
     };

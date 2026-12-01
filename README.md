@@ -268,6 +268,7 @@ Se recomienda usar Resend como SMTP de Supabase (`smtp.resend.com:465`, usuario 
 | `NEXT_PUBLIC_SITE_URL` | URL pública, usada en los enlaces de los correos | Pública |
 | `DEFAULT_SHOP_SLUG` | Barbería por defecto si el dominio no coincide | Pública |
 | `RESEND_API_KEY` / `EMAIL_FROM` | Envío del correo de confirmación | Secreta / Pública |
+| `WHATSAPP_TOKEN` / `WHATSAPP_PHONE_NUMBER_ID` | Confirmación por WhatsApp (vacías = casilla oculta). Ver [`docs/whatsapp-plantillas.md`](docs/whatsapp-plantillas.md) | **Secreta** / Pública |
 | `NEXT_PUBLIC_TURNSTILE_SITE_KEY` / `TURNSTILE_SECRET_KEY` | Anti-bots del formulario | Pública / Secreta |
 | `INTEGRATION_API_KEY` | Habilita `POST /api/v1/bookings` (vacía = deshabilitado) | **Secreta** |
 
@@ -293,6 +294,8 @@ npx wrangler login                          # una sola vez
 npx wrangler secret put SUPABASE_SECRET_KEY
 npx wrangler secret put RESEND_API_KEY
 npx wrangler secret put TURNSTILE_SECRET_KEY
+npx wrangler secret put WHATSAPP_TOKEN          # opcional: confirmación por WhatsApp
+npx wrangler secret put WHATSAPP_PHONE_NUMBER_ID
 npm run db:push                             # migraciones contra producción
 npm run deploy                              # build con OpenNext + publicación
 ```

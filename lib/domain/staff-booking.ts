@@ -20,6 +20,8 @@ export async function createBookingAsStaff(shopId: string, b: BookingInput): Pro
     p_barber: b.barberId,
     p_customer_phone: b.phone,
     p_source: "staff",
+    p_notify_email: b.notifyEmail,
+    p_notify_whatsapp: b.notifyWhatsapp,
   });
   if (error) throw fromDbError(error);
   return data as Booking;

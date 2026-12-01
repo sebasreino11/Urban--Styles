@@ -5,6 +5,7 @@ import { MapPin, Phone } from "lucide-react";
 import { BookingTicket, Monogram } from "@/components/booking/booking-ticket";
 import { Logo, ScissorsRule } from "@/components/brand";
 import { getPublicCatalog, resolveShop } from "@/lib/domain/shop";
+import { env } from "@/lib/env";
 import type { BusinessHours } from "@/lib/domain/types";
 import { formatCOP, formatDuration, formatHour, localDate, weekdayOf, WEEKDAYS } from "@/lib/format";
 import { cn } from "@/lib/utils";
@@ -116,6 +117,7 @@ export default async function ShopPage({
                 timezone={shop.timezone}
                 horizonDays={shop.booking_horizon_days}
                 initialServiceId={servicio}
+                whatsappEnabled={env.whatsapp() !== null}
               />
             </div>
           </section>

@@ -24,6 +24,24 @@ export const daysQuerySchema = z.object({
 
 export const startsAtSchema = z.iso.datetime({ offset: true, message: "Horario inválido" });
 
+/**
+ * Normaliza un número de WhatsApp a E.164. Un celular colombiano de 10 dígitos
+ * (3xx…) recibe el +57; con indicativo se acepta cualquier país.
+ * Devuelve null si no parece un número válido.
+ */
+export function normalizeWhatsappPhone(raw: string): string | null {
+  const v = raw.replace(/[\s\-().]/g, "");
+  if (/^3\d{9}$/.test(v)) return `+57${v}`;
+  if (/^573\d{9}$/.test(v)) return `+${v}`;
+  if (/^\+[1-9]\d{7,14}$/.test(v)) return v;
+  return null;
+}
+
+/**
+ * `notifyEmail` / `notifyWhatsapp`: dónde recibe el cliente la confirmación.
+ * Por defecto solo correo, así el staff y la API no tienen que enviarlos.
+ * Con WhatsApp el teléfono es obligatorio y se guarda en E.164.
+ */
 export const bookingInputSchema = z.object({
   serviceId: uuid,
   barberId: uuid.nullable().default(null),
@@ -45,7 +63,25 @@ export const bookingInputSchema = z.object({
     .max(30)
     .nullish()
     .transform((v) => (v ? v : null)),
-});
+  notifyEmail: z.boolean().default(true),
+  notifyWhatsapp: z.boolean().default(false),
+})
+  .superRefine((v, ctx) => {
+    if (!v.notifyEmail && !v.notifyWhatsapp) {
+      ctx.addIssue({ code: "custom", path: ["notify"], message: "Elige al menos una opción" });
+    }
+    if (v.notifyWhatsapp) {
+      if (!v.phone) {
+        ctx.addIssue({ code: "custom", path: ["phone"], message: "Escribe tu número de WhatsApp" });
+      } else if (!normalizeWhatsappPhone(v.phone)) {
+        ctx.addIssue({ code: "custom", path: ["phone"], message: "Número de WhatsApp inválido" });
+      }
+    }
+  })
+  .transform((v) => ({
+    ...v,
+    phone: v.notifyWhatsapp && v.phone ? normalizeWhatsappPhone(v.phone) : v.phone,
+  }));
 
 export type SlotsQuery = z.infer<typeof slotsQuerySchema>;
 export type DaysQuery = z.infer<typeof daysQuerySchema>;

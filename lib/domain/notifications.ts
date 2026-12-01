@@ -3,16 +3,18 @@ import { bookingConfirmationEmail, bookingRescheduledEmail } from "@/lib/email/t
 import { env } from "@/lib/env";
 import { formatDate, formatTime } from "@/lib/format";
 import { createAdminClient } from "@/lib/supabase/admin";
+import { sendWhatsAppTemplate } from "@/lib/whatsapp";
 import type { Booking } from "./types";
 
 /**
  * Notificaciones salientes. Nunca lanzan: un correo o push fallido no debe
  * deshacer una reserva ya guardada. Todo queda en `notification_log`.
- *   - Cliente  → correo vía Resend (API HTTP, sin SDK).
+ *   - Cliente  → correo vía Resend y/o WhatsApp vía Meta Cloud API, según
+ *                lo que eligió al reservar (appointments.notify_*).
  *   - Barbero  → push vía Hook.Notifier (POST JSON a su URL personal).
  */
 
-type Channel = "email" | "push";
+type Channel = "email" | "push" | "whatsapp";
 type Event = "booking_created" | "booking_cancelled" | "booking_rescheduled";
 
 async function log(
@@ -77,7 +79,55 @@ async function getBarberHookUrl(barberId: string): Promise<string | null> {
   return data?.hook_url ?? null;
 }
 
-/** Correo al cliente + push al barbero tras crear una cita. */
+/** Confirmación o aviso de reprogramación por WhatsApp. Nunca lanza. */
+async function sendCustomerWhatsApp(
+  event: Extract<Event, "booking_created" | "booking_rescheduled">,
+  d: {
+    shopId: string;
+    appointmentId: string;
+    phone: string | null;
+    customerName: string;
+    shopName: string;
+    barberName: string;
+    serviceName: string;
+    startsAt: string;
+    timezone: string;
+    token: string;
+  },
+) {
+  try {
+    const cfg = env.whatsapp();
+    if (!cfg || !d.phone) {
+      const why = cfg ? "Cliente sin teléfono" : "WhatsApp no configurado";
+      await log(d.shopId, d.appointmentId, "whatsapp", event, "skipped", why);
+      return;
+    }
+    const r = await sendWhatsAppTemplate({
+      to: d.phone,
+      template: event === "booking_created" ? cfg.templateConfirm : cfg.templateReschedule,
+      bodyParams: [
+        d.customerName,
+        d.shopName,
+        `${formatDate(d.startsAt, d.timezone)} a las ${formatTime(d.startsAt, d.timezone)}`,
+        d.barberName,
+        d.serviceName,
+      ],
+      buttonParam: d.token,
+    });
+    await log(
+      d.shopId,
+      d.appointmentId,
+      "whatsapp",
+      event,
+      r.ok ? "sent" : r.skipped ? "skipped" : "failed",
+      r.ok ? d.phone : r.detail,
+    );
+  } catch (e) {
+    await log(d.shopId, d.appointmentId, "whatsapp", event, "failed", String(e));
+  }
+}
+
+/** Correo y/o WhatsApp al cliente + push al barbero tras crear una cita. */
 export async function notifyBookingCreated(booking: Booking) {
   const site = env.siteUrl();
   const admin = createAdminClient();
@@ -89,7 +139,28 @@ export async function notifyBookingCreated(booking: Booking) {
 
   const tasks: Promise<void>[] = [];
 
-  tasks.push(
+  // Reservas anteriores a los canales no traen las banderas: solo correo.
+  const viaEmail = booking.notify_email ?? true;
+  const viaWhatsapp = booking.notify_whatsapp ?? false;
+
+  if (viaWhatsapp) {
+    tasks.push(
+      sendCustomerWhatsApp("booking_created", {
+        shopId: booking.barbershop_id,
+        appointmentId: booking.appointment_id,
+        phone: booking.customer_phone,
+        customerName: booking.customer_name,
+        shopName: booking.shop_name,
+        barberName: booking.barber_name,
+        serviceName: booking.service_name,
+        startsAt: booking.starts_at,
+        timezone: booking.timezone,
+        token: booking.cancel_token,
+      }),
+    );
+  }
+
+  if (viaEmail) tasks.push(
     (async () => {
       try {
         const msg = bookingConfirmationEmail({
@@ -150,7 +221,7 @@ function dbDetail(what: string, error: { code?: string; message?: string } | nul
 }
 
 /**
- * Correo al cliente + push al barbero cuando el cliente reprograma desde el
+ * Correo y/o WhatsApp al cliente + push al barbero cuando el cliente reprograma desde el
  * enlace. `token` es el del enlace (en la BD solo se guarda su hash).
  *
  * appointments no tiene FK directa a barbershops, así que la barbería se lee
@@ -168,7 +239,7 @@ export async function notifyBookingRescheduled(
     const { data: a, error } = await admin
       .from("appointments")
       .select(
-        "barbershop_id, barber_id, starts_at, service_name, price_cop, barber:barbers(display_name), customer:customers(name, email)",
+        "barbershop_id, barber_id, starts_at, service_name, price_cop, notify_email, notify_whatsapp, barber:barbers(display_name), customer:customers(name, email, phone)",
       )
       .eq("id", appointmentId)
       .single();
@@ -187,12 +258,29 @@ export async function notifyBookingRescheduled(
       await log(shopId, appointmentId, "push", "booking_rescheduled", "failed", dbDetail("Barbería", shopError));
       return;
     }
-    const customer = a.customer as unknown as { name: string; email: string };
+    const customer = a.customer as unknown as { name: string; email: string; phone: string | null };
     const barber = a.barber as unknown as { display_name: string };
 
     const tasks: Promise<void>[] = [];
 
-    tasks.push(
+    if (a.notify_whatsapp) {
+      tasks.push(
+        sendCustomerWhatsApp("booking_rescheduled", {
+          shopId: a.barbershop_id,
+          appointmentId,
+          phone: customer.phone,
+          customerName: customer.name,
+          shopName: shop.name,
+          barberName: barber.display_name,
+          serviceName: a.service_name,
+          startsAt: a.starts_at,
+          timezone: shop.timezone,
+          token,
+        }),
+      );
+    }
+
+    if (a.notify_email ?? true) tasks.push(
       (async () => {
         try {
           const msg = bookingRescheduledEmail({

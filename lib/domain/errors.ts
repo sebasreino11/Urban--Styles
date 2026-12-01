@@ -19,6 +19,8 @@ export const ERROR_MESSAGES = {
   OVERLAPPING_HOURS: "Hay franjas que se solapan o cuyo cierre es antes de la apertura.",
   LAST_ADMIN:"La barbería debe conservar al menos un administrador activo.",
   FORBIDDEN: "No tienes permiso para hacer esto.",
+  PHONE_REQUIRED: "Escribe tu número de WhatsApp para recibir la confirmación ahí.",
+  NOTIFY_CHANNEL_REQUIRED: "Elige dónde quieres recibir la confirmación.",
   CAPTCHA_FAILED: "No pudimos verificar que eres humano. Recarga la página e intenta de nuevo.",
   VALIDATION: "Revisa los datos del formulario.",
   UNKNOWN: "Algo salió mal. Intenta de nuevo en un momento.",

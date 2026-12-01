@@ -21,4 +21,18 @@ export const env = {
   emailFrom: () => process.env.EMAIL_FROM ?? "Urban Styles <onboarding@resend.dev>",
   turnstileSecret: () => process.env.TURNSTILE_SECRET_KEY,
   cronSecret: () => process.env.CRON_SECRET,
+  /** Configuración de WhatsApp (Meta Cloud API) o null si no está activado. */
+  whatsapp: () => {
+    const token = process.env.WHATSAPP_TOKEN;
+    const phoneNumberId = process.env.WHATSAPP_PHONE_NUMBER_ID;
+    if (!token || !phoneNumberId) return null;
+    return {
+      token,
+      phoneNumberId,
+      apiVersion: process.env.WHATSAPP_API_VERSION || "v23.0",
+      templateLang: process.env.WHATSAPP_TEMPLATE_LANG || "es",
+      templateConfirm: process.env.WHATSAPP_TEMPLATE_CONFIRM || "confirmacion_cita",
+      templateReschedule: process.env.WHATSAPP_TEMPLATE_RESCHEDULE || "cita_reprogramada",
+    };
+  },
 };

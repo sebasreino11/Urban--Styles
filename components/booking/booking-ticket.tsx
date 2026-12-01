@@ -30,13 +30,15 @@ interface Props {
   timezone: string;
   horizonDays: number;
   initialServiceId?: string;
+  /** Muestra la opción de recibir la confirmación por WhatsApp. */
+  whatsappEnabled?: boolean;
 }
 
 /**
  * El "tiquete de turno": flujo de reserva en cuatro pasos. Toda la
  * disponibilidad viene del servidor; aquí solo se presenta y se elige.
  */
-export function BookingTicket({ services, barbers, timezone, horizonDays, initialServiceId }: Props) {
+export function BookingTicket({ services, barbers, timezone, horizonDays, initialServiceId, whatsappEnabled = false }: Props) {
   const [serviceId, setServiceId] = useState<string | null>(
     services.some((s) => s.id === initialServiceId) ? initialServiceId! : null,
   );
@@ -50,6 +52,9 @@ export function BookingTicket({ services, barbers, timezone, horizonDays, initia
 
   const [name, setName] = useState("");
   const [email, setEmail] = useState("");
+  const [notifyEmail, setNotifyEmail] = useState(true);
+  const [notifyWhatsapp, setNotifyWhatsapp] = useState(false);
+  const [phone, setPhone] = useState("");
   const [fieldErrors, setFieldErrors] = useState<Record<string, string[]>>({});
   const [captcha, setCaptcha] = useState<string | null>(null);
   const [confirmation, setConfirmation] = useState<BookingConfirmation | null>(null);
@@ -113,13 +118,23 @@ export function BookingTicket({ services, barbers, timezone, horizonDays, initia
     setNotice(null);
     startSubmit(async () => {
       const r = await submitBooking(
-        { serviceId: service.id, barberId, startsAt: slot.startsAt, name, email },
+        {
+          serviceId: service.id,
+          barberId,
+          startsAt: slot.startsAt,
+          name,
+          email,
+          notifyEmail: whatsappEnabled ? notifyEmail : true,
+          notifyWhatsapp: viaWhatsapp,
+          phone: viaWhatsapp ? phone : null,
+        },
         captcha,
       );
       if (r.ok) {
         setConfirmation(r.data);
         return;
       }
+      setFieldErrors({});
       setFieldErrors(r.fieldErrors ?? {});
       setNotice(r.message);
       if (r.code === "SLOT_TAKEN" || r.code === "SLOT_UNAVAILABLE") {
@@ -130,6 +145,14 @@ export function BookingTicket({ services, barbers, timezone, horizonDays, initia
   };
 
   if (confirmation) return <Confirmation c={confirmation} timezone={timezone} />;
+
+  const viaWhatsapp = whatsappEnabled && notifyWhatsapp;
+  const channelMissing = whatsappEnabled && !notifyEmail && !notifyWhatsapp;
+  const emailHint = !whatsappEnabled
+    ? "Te enviamos ahí el resumen y el enlace para cancelar."
+    : notifyEmail
+      ? undefined
+      : "Lo usamos para identificar tu reserva.";
 
   const step = !service ? 1 : !barberChoice ? 2 : !slot ? 3 : 4;
 
@@ -203,7 +226,7 @@ export function BookingTicket({ services, barbers, timezone, horizonDays, initia
                 maxLength={80}
               />
             </Field>
-            <Field label="Correo" hint="Te enviamos ahí el resumen y el enlace para cancelar." error={fieldErrors.email?.[0]}>
+            <Field label="Correo" hint={emailHint} error={fieldErrors.email?.[0]}>
               <input
                 className={inputClass}
                 type="email"
@@ -215,10 +238,39 @@ export function BookingTicket({ services, barbers, timezone, horizonDays, initia
                 maxLength={120}
               />
             </Field>
+            {whatsappEnabled && (
+              <fieldset className="grid gap-2">
+                <legend className="mb-1.5 text-sm font-medium">¿Dónde quieres recibir la confirmación?</legend>
+                <CheckOption checked={notifyEmail} onChange={setNotifyEmail} label="Correo" />
+                <CheckOption checked={notifyWhatsapp} onChange={setNotifyWhatsapp} label="WhatsApp" />
+                {channelMissing ? (
+                  <span role="alert" className="text-sm text-destructive">Elige al menos una opción.</span>
+                ) : (
+                  <span className="text-xs text-muted-foreground">
+                    Te llega el resumen con el enlace para cancelar o cambiar la cita.
+                  </span>
+                )}
+              </fieldset>
+            )}
+            {viaWhatsapp && (
+              <Field label="Número de WhatsApp" hint="Celular de Colombia, 10 dígitos. Otro país: con indicativo (+…)." error={fieldErrors.phone?.[0]}>
+                <input
+                  className={inputClass}
+                  type="tel"
+                  inputMode="tel"
+                  autoComplete="tel"
+                  placeholder="300 000 0000"
+                  value={phone}
+                  onChange={(e) => setPhone(e.target.value)}
+                  required
+                  maxLength={30}
+                />
+              </Field>
+            )}
             <Turnstile onToken={setCaptcha} />
             <button
               type="submit"
-              disabled={submitting || !name || !email}
+              disabled={submitting || !name || !email || channelMissing || (viaWhatsapp && !phone.trim())}
               className="mt-1 inline-flex h-12 items-center justify-center gap-2 rounded-lg bg-gold px-6 font-display text-xl font-extrabold uppercase tracking-wide text-primary shadow-soft transition-colors hover:bg-gold-light disabled:opacity-50"
             >
               {submitting && <Loader2 className="size-5 animate-spin" aria-hidden />}
@@ -327,6 +379,25 @@ function Field({ label, hint, error, children }: { label: string; hint?: string;
   );
 }
 
+function CheckOption({ checked, onChange, label }: { checked: boolean; onChange: (v: boolean) => void; label: string }) {
+  return (
+    <label
+      className={cn(
+        "flex min-h-11 cursor-pointer items-center gap-3 rounded-lg border px-3 py-2 transition-colors",
+        checked ? "border-gold bg-background/60" : "border-border bg-background/40 hover:border-gold",
+      )}
+    >
+      <input
+        type="checkbox"
+        className="size-5 accent-primary"
+        checked={checked}
+        onChange={(e) => onChange(e.target.checked)}
+      />
+      <span className="font-medium">{label}</span>
+    </label>
+  );
+}
+
 function Confirmation({ c, timezone }: { c: BookingConfirmation; timezone: string }) {
   return (
     <TicketShell>
@@ -344,7 +415,19 @@ function Confirmation({ c, timezone }: { c: BookingConfirmation; timezone: strin
           <dd className="font-medium tabular-nums">{formatCOP(c.priceCop)}</dd>
         </dl>
         <p className="mt-5 text-sm text-muted-foreground">
-          Te enviamos la confirmación a <span className="font-medium text-foreground">{c.email}</span>. Si no la ves, revisa la carpeta de spam.
+          Te enviamos la confirmación{" "}
+          {c.notifyEmail && (
+            <>
+              a <span className="font-medium text-foreground">{c.email}</span>
+            </>
+          )}
+          {c.notifyEmail && c.notifyWhatsapp && " y "}
+          {c.notifyWhatsapp && (
+            <>
+              por WhatsApp al <span className="font-medium text-foreground">{c.phone}</span>
+            </>
+          )}
+          .{c.notifyEmail && " Si no ves el correo, revisa la carpeta de spam."}
         </p>
         <Link href={`/cita/${c.manageToken}`} className="mt-4 inline-block text-sm font-medium text-gold-ink underline underline-offset-4">
           Ver, reprogramar o cancelar esta cita

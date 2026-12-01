@@ -76,6 +76,9 @@ export interface Booking {
   ends_at: string;
   customer_name: string;
   customer_email: string;
+  customer_phone: string | null;
+  notify_email: boolean;
+  notify_whatsapp: boolean;
   cancel_token: string;
 }
 

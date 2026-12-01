@@ -189,6 +189,51 @@ describe("book_appointment", () => {
   });
 });
 
+describe("canales de confirmación", () => {
+  const bookWith = (startsAt: string, phone: string | null, viaEmail: boolean | null, viaWhatsapp: boolean | null) =>
+    as(db, { role: "service_role" }, async (tx) => {
+      const r = await tx.query<{ r: Record<string, unknown> }>(
+        "select public.book_appointment($1, $2, $3, 'Cliente Demo', 'canal@example.com', $4, $5, 'web', $6, $7) as r",
+        [SHOP, SERVICE_CUT, startsAt, CAMILO, phone, viaEmail, viaWhatsapp],
+      );
+      return r.rows[0].r;
+    });
+
+  it("sin indicar canales la cita queda solo con correo", async () => {
+    const r = await book(bogota(TUESDAY, "10:00"), CAMILO);
+    expect(r).toMatchObject({ notify_email: true, notify_whatsapp: false, customer_phone: null });
+    const row = await db.query("select notify_email, notify_whatsapp from public.appointments");
+    expect(row.rows[0]).toEqual({ notify_email: true, notify_whatsapp: false });
+  });
+
+  it("guarda los canales elegidos y devuelve el teléfono", async () => {
+    const r = await bookWith(bogota(TUESDAY, "10:00"), "+573001234567", false, true);
+    expect(r).toMatchObject({ notify_email: false, notify_whatsapp: true, customer_phone: "+573001234567" });
+    const row = await db.query("select notify_email, notify_whatsapp from public.appointments");
+    expect(row.rows[0]).toEqual({ notify_email: false, notify_whatsapp: true });
+  });
+
+  it("rechaza WhatsApp sin teléfono y una cita sin ningún canal", async () => {
+    await expect(bookWith(bogota(TUESDAY, "10:00"), null, true, true)).rejects.toThrow(/PHONE_REQUIRED/);
+    await expect(bookWith(bogota(TUESDAY, "10:00"), " ", false, true)).rejects.toThrow(/PHONE_REQUIRED/);
+    await expect(bookWith(bogota(TUESDAY, "10:00"), "+573001234567", false, false)).rejects.toThrow(
+      /NOTIFY_CHANNEL_REQUIRED/,
+    );
+    const n = await db.query<{ n: number }>("select count(*)::int as n from public.appointments");
+    expect(n.rows[0].n).toBe(0);
+  });
+
+  it("notification_log acepta el canal whatsapp y rechaza los desconocidos", async () => {
+    const insert = (channel: string) =>
+      db.query(
+        "insert into public.notification_log (barbershop_id, channel, event, status) values ($1, $2, 'booking_created', 'sent')",
+        [SHOP, channel],
+      );
+    await insert("whatsapp");
+    await expect(insert("sms")).rejects.toThrow(/notification_log_channel_check/);
+  });
+});
+
 describe("cancelación por token", () => {
   it("cancela una vez y marca cancelled_by = customer", async () => {
     const r = await book(bogota(TUESDAY, "10:00"), CAMILO);
