@@ -77,8 +77,8 @@ export default async function ShopPage({
             aria-hidden
             className="pointer-events-none absolute -right-48 top-6 w-[34rem] max-w-none select-none opacity-[0.06] mix-blend-multiply grayscale lg:left-[calc(50%-14rem)] lg:right-auto lg:top-10 lg:w-[40rem] lg:opacity-[0.09]"
           />
-          <section className="relative mx-auto grid max-w-6xl gap-10 px-4 pb-16 pt-8 sm:px-6 lg:grid-cols-[1.15fr_0.85fr] lg:gap-14 lg:pb-24 lg:pt-14">
-            <div className="flex flex-col">
+          <section className="relative mx-auto grid max-w-6xl grid-cols-1 gap-10 px-4 pb-16 pt-8 sm:px-6 lg:grid-cols-[minmax(0,1.15fr)_minmax(0,0.85fr)] lg:gap-14 lg:pb-24 lg:pt-14">
+            <div className="flex min-w-0 flex-col">
               <h1 className="font-display font-black uppercase leading-[0.82] text-primary">
                 <span className="block text-[clamp(5rem,19vw,11.5rem)]">{first}</span>
                 {nameRest && <span className="block text-[clamp(5rem,19vw,11.5rem)]">{nameRest}</span>}
@@ -108,7 +108,7 @@ export default async function ShopPage({
               </dl>
             </div>
 
-            <div className="lg:sticky lg:top-6 lg:self-start">
+            <div className="min-w-0 lg:sticky lg:top-6 lg:self-start">
               <BookingTicket
                 key={servicio ?? "none"}
                 services={services}

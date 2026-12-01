@@ -82,9 +82,9 @@ export function ShopProfileForm({ shop }: { shop: ShopRow }) {
               {[10, 15, 20, 30, 45, 60].map((m) => <option key={m} value={m}>{m} minutos</option>)}
             </select>
           </Field>
-          <Field label="Reservas con hasta" hint="Días hacia adelante que se pueden reservar.">
+          <Field label="Reservas con hasta" hint="Días hacia adelante que se pueden reservar (máximo 14).">
             <select className={inputClass} {...bind("bookingHorizonDays")}>
-              {[7, 14, 21, 30, 45, 60, 90].map((d) => <option key={d} value={d}>{d} días</option>)}
+              {[7, 14].map((d) => <option key={d} value={d}>{d} días</option>)}
             </select>
           </Field>
           <Field label="Antelación mínima" hint="Evita reservas a último minuto.">

@@ -84,7 +84,7 @@ export const shopProfileSchema = z.object({
   mapsUrl: optionalText(500),
   instagramUrl: optionalText(200),
   slotIntervalMin: z.coerce.number().int().min(5).max(60),
-  bookingHorizonDays: z.coerce.number().int().min(1).max(180),
+  bookingHorizonDays: z.coerce.number().int().min(1).max(14),
   minNoticeMin: z.coerce.number().int().min(0).max(2880),
   cancelNoticeMin: z.coerce.number().int().min(0).max(2880),
 });

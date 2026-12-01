@@ -52,7 +52,7 @@ export default async function AppointmentPage({ params }: { params: Promise<{ to
 
             <dl className="mt-6 grid grid-cols-[auto_1fr] gap-x-6 gap-y-2 text-sm">
               <dt className="text-muted-foreground">Servicio</dt>
-              <dd className="font-medium">{appt.service_name}</dd>
+              <dd className="min-w-0 font-medium [overflow-wrap:anywhere]">{appt.service_name}</dd>
               <dt className="text-muted-foreground">Barbero</dt>
               <dd className="font-medium">{appt.barber_name}</dd>
               <dt className="text-muted-foreground">Valor</dt>

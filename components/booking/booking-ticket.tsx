@@ -143,11 +143,13 @@ export function BookingTicket({ services, barbers, timezone, horizonDays, initia
             {services.map((s) => (
               <li key={s.id}>
                 <Choice selected={serviceId === s.id} onClick={() => chooseService(s.id)}>
-                  <span className="font-medium">{s.name}</span>
-                  <span className="ml-auto text-sm tabular-nums text-muted-foreground">
-                    {formatDuration(s.duration_min)}
+                  <span className="min-w-0 flex-1 font-medium [overflow-wrap:anywhere]">{s.name}</span>
+                  <span className="flex shrink-0 flex-col items-end text-right sm:flex-row sm:items-center sm:gap-3">
+                    <span className="whitespace-nowrap text-sm tabular-nums text-muted-foreground">
+                      {formatDuration(s.duration_min)}
+                    </span>
+                    <span className="whitespace-nowrap font-semibold tabular-nums sm:w-20">{formatCOP(s.price_cop)}</span>
                   </span>
-                  <span className="w-20 text-right font-semibold tabular-nums">{formatCOP(s.price_cop)}</span>
                 </Choice>
               </li>
             ))}
@@ -278,10 +280,10 @@ function Step({
         </span>
         <div className="min-w-0 flex-1">
           <p className={cn("font-semibold", !open && !done && "text-muted-foreground")}>{title}</p>
-          {done && !open && summary && <p className="truncate text-sm text-muted-foreground">{summary}</p>}
+          {done && !open && summary && <p className="line-clamp-2 text-sm text-muted-foreground [overflow-wrap:anywhere]">{summary}</p>}
         </div>
         {done && !open && onEdit && (
-          <button type="button" onClick={onEdit} className="text-sm font-medium text-gold-ink underline-offset-4 hover:underline">
+          <button type="button" onClick={onEdit} className="shrink-0 text-sm font-medium text-gold-ink underline-offset-4 hover:underline">
             Cambiar
           </button>
         )}
@@ -337,7 +339,7 @@ function Confirmation({ c, timezone }: { c: BookingConfirmation; timezone: strin
         <p className="mt-1 text-lg capitalize">{formatDate(c.startsAt, timezone)}</p>
         <dl className="mt-5 grid grid-cols-[auto_1fr] gap-x-6 gap-y-2 text-sm">
           <dt className="text-muted-foreground">Servicio</dt>
-          <dd className="font-medium">{c.serviceName}</dd>
+          <dd className="min-w-0 font-medium [overflow-wrap:anywhere]">{c.serviceName}</dd>
           <dt className="text-muted-foreground">Barbero</dt>
           <dd className="font-medium">{c.barberName}</dd>
           <dt className="text-muted-foreground">Valor</dt>
